@@ -1,0 +1,65 @@
+{
+  "name": "atlasforge",
+  "version": "0.1.0",
+  "description": "2D Sprite Atlas Packer for Godot and other game engines",
+  "author": "Joaquin Stendelis",
+  "main": "dist/main/index.js",
+  "bin": {
+    "atlasforge": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "compile": "tsc -p tsconfig.json && tsc -p tsconfig.renderer.json",
+    "cli": "node dist/cli/index.js",
+    "dev": "npm run compile && set \"ELECTRON_RUN_AS_NODE=\" && electron .",
+    "build:rust": "cargo build --release --manifest-path native/Cargo.toml --bin atlasforge-core",
+    "build:app": "npm run compile && electron-builder",
+    "build": "npm run build:rust && npm run build:app",
+    "test": "cargo test --manifest-path native/Cargo.toml",
+    "lint": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "electron": "^31.0.0",
+    "electron-builder": "^24.0.0",
+    "typescript": "^5.4.0"
+  },
+  "dependencies": {
+    "@types/chokidar": "^1.7.5",
+    "chokidar": "^5.0.0",
+    "sharp": "^0.33.0"
+  },
+  "build": {
+    "appId": "com.atlasforge.app",
+    "productName": "AtlasForge",
+    "directories": {
+      "output": "C:/AtlasForgeBuild"
+    },
+    "files": [
+      "dist/**/*",
+      "src/renderer/index.html",
+      "src/renderer/style.css"
+    ],
+    "asarUnpack": [
+      "node_modules/sharp/**",
+      "node_modules/@img/**"
+    ],
+    "extraResources": [
+      {
+        "from": "native/target/release/atlasforge-core.exe",
+        "to": "atlasforge-core.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

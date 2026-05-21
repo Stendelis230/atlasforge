@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>AtlasForge</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+
+      <!-- Logo -->
+      <div class="sidebar-logo">
+        <svg class="logo-mark" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="11" y="1" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="1" y="11" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="11" y="11" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span class="logo-text">AtlasForge</span>
+        <span class="logo-version">v0.1.0</span>
+        <button id="btn-guide" title="Getting Started Guide">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <rect x="2" y="1" width="10" height="13" rx="1.5"/>
+            <path d="M5 5h4M5 8h4M5 11h2"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Config sections -->
+      <div class="sidebar-body">
+
+        <div class="config-section">
+          <div class="section-title">
+            Canvas Size
+            <span class="tip" data-tip="Maximum texture dimensions. Always use powers of 2 (512, 1024, 2048, 4096) for full GPU and engine compatibility. Width and height can differ.">?</span>
+          </div>
+          <div class="size-row">
+            <select id="canvas-w">
+              <option value="512">512</option>
+              <option value="1024">1024</option>
+              <option value="2048" selected>2048</option>
+              <option value="4096">4096</option>
+            </select>
+            <span class="size-sep">×</span>
+            <select id="canvas-h">
+              <option value="512">512</option>
+              <option value="1024">1024</option>
+              <option value="2048" selected>2048</option>
+              <option value="4096">4096</option>
+            </select>
+            <span class="size-unit">px</span>
+          </div>
+        </div>
+
+        <div class="config-section">
+          <div class="section-title">
+            Padding
+            <span class="tip" data-tip="Empty pixels added around each sprite. Prevents color bleeding between neighbours at runtime, especially with mipmaps or bilinear filtering. 2px is a safe default.">?</span>
+          </div>
+          <div class="control-row">
+            <input type="number" id="padding" value="2" min="0" max="64" />
+            <span class="input-unit">px</span>
+          </div>
+        </div>
+
+        <div class="config-section">
+          <div class="section-title">Options</div>
+
+          <label class="option-item">
+            <input type="checkbox" id="trim" checked />
+            <span>Trim transparency</span>
+            <span class="tip" data-tip="Strips fully transparent pixels from sprite edges before packing. Reduces wasted space significantly. Disable only if your engine depends on the original canvas size.">?</span>
+          </label>
+
+          <label class="option-item">
+            <input type="checkbox" id="godot" />
+            <span>Godot export (.tres)</span>
+            <span class="tip" data-tip="Generates one AtlasTexture .tres resource per sprite, ready to assign in Godot 4. Disables 90° rotation since AtlasTexture does not support it.">?</span>
+          </label>
+
+          <p id="godot-rotation-hint" class="option-hint" style="display:none;">
+            90° rotation disabled — AtlasTexture does not support rotated sprites.
+          </p>
+        </div>
+
+        <div class="config-section">
+          <div class="section-title">
+            Output folder
+            <span class="tip" data-tip="Where atlas.png and atlas.json are saved. Defaults to the same folder as your sprites.">?</span>
+          </div>
+          <div id="output-folder-display" class="folder-display">(same folder as sprites)</div>
+          <div class="btn-row">
+            <button id="btn-output-folder">Change…</button>
+            <button id="btn-output-reset" title="Restore default">&#x2715;</button>
+          </div>
+        </div>
+
+      </div><!-- /sidebar-body -->
+
+      <!-- Footer: export + stats -->
+      <div class="sidebar-footer">
+        <button id="btn-export" disabled>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M8 10V3M5 6l3-3 3 3"/>
+            <path d="M2 11v1a2 2 0 002 2h8a2 2 0 002-2v-1"/>
+          </svg>
+          Export Atlas
+        </button>
+        <div id="stats"></div>
+      </div>
+
+    </aside>
+
+    <main id="drop-zone">
+      <div id="drop-hint">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="6" width="15" height="15" rx="2"/>
+          <rect x="27" y="6" width="15" height="15" rx="2"/>
+          <rect x="6" y="27" width="15" height="15" rx="2"/>
+          <rect x="27" y="27" width="15" height="15" rx="2"/>
+          <path d="M14 38v6M18 41H10M35 38v6M39 41H31" stroke-width="1.8"/>
+        </svg>
+        <p>Drop sprites or a folder here</p>
+        <small>PNG · JPG · WEBP</small>
+      </div>
+      <div id="overflow-banner" style="display:none;">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="6.5"/><path d="M8 5v3M8 11h.01"/></svg>
+        <span id="overflow-banner-msg"></span>
+        <button id="overflow-banner-reopen">Fix it →</button>
+        <button id="overflow-banner-close">&#x2715;</button>
+      </div>
+      <div id="atlas-tabs"></div>
+      <canvas id="preview-canvas"></canvas>
+    </main>
+
+    <div id="sprite-tooltip"></div>
+  <div id="global-tip"></div>
+  </div>
+
+  <!-- Overflow modal -->
+  <div id="overflow-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="8" cy="8" r="6.5"/>
+          <path d="M8 5v3.5M8 11h.01"/>
+        </svg>
+        <h2 class="modal-title">Sprites that don't fit</h2>
+      </div>
+      <p class="modal-desc" id="modal-suggestion"></p>
+
+      <label class="modal-option">
+        <input type="radio" name="overflow-action" value="multipack" checked />
+        <span>Generate secondary atlas with overflow sprites</span>
+      </label>
+      <div id="modal-multipack-list" class="modal-list modal-subpanel"></div>
+
+      <label class="modal-option">
+        <input type="radio" name="overflow-action" value="exclude" />
+        <span>Exclude selected sprites and retry</span>
+      </label>
+      <div id="modal-exclude-panel" class="modal-subpanel" style="display:none;">
+        <div id="modal-sprite-list" class="modal-list"></div>
+        <button id="modal-select-all" class="btn-small">Select all</button>
+      </div>
+
+      <label class="modal-option">
+        <input type="radio" name="overflow-action" value="resize" />
+        <span>Resize canvas and retry</span>
+      </label>
+      <div id="modal-resize-panel" class="modal-subpanel" style="display:none;">
+        <div class="modal-resize-row">
+          <label>Width</label>
+          <select id="modal-canvas-w">
+            <option value="512">512 px</option>
+            <option value="1024">1024 px</option>
+            <option value="2048">2048 px</option>
+            <option value="4096" selected>4096 px</option>
+          </select>
+          <label>Height</label>
+          <select id="modal-canvas-h">
+            <option value="512">512 px</option>
+            <option value="1024">1024 px</option>
+            <option value="2048">2048 px</option>
+            <option value="4096" selected>4096 px</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Too-big sprites panel (interactive checklist) -->
+      <div id="modal-too-big" style="display:none;">
+        <div class="modal-toobig-header">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="6.5"/><path d="M8 5v3M8 11h.01"/></svg>
+          <span id="modal-toobig-msg"></span>
+        </div>
+        <p class="modal-toobig-hint">
+          These sprites are individually larger than the canvas and cannot be packed.
+          <strong>Checked = skip this sprite.</strong> Uncheck to keep it (only useful if you also resize the canvas).
+        </p>
+        <div id="modal-toobig-list" class="modal-list modal-toobig-list"></div>
+        <div class="modal-toobig-footer">
+          <button id="modal-toobig-checkall" class="btn-small">Check all</button>
+          <button id="modal-toobig-uncheckall" class="btn-small">Uncheck all</button>
+          <button id="modal-toobig-proceed" class="btn-toobig-proceed">Pack without skipped →</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="modal-cancel">Cancel</button>
+        <button id="modal-apply" class="btn-primary">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Getting Started Guide ─────────────────────────────────────────── -->
+  <div id="guide-panel" style="display:none;">
+    <nav class="guide-nav">
+      <div class="guide-nav-logo">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
+          <rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/>
+          <rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/>
+        </svg>
+        <span>AtlasForge Guide</span>
+      </div>
+      <button class="guide-nav-item active" data-sec="overview">Overview</button>
+      <button class="guide-nav-item" data-sec="first-atlas">Your first atlas</button>
+      <button class="guide-nav-item" data-sec="naming">Naming your sprites</button>
+      <button class="guide-nav-item" data-sec="batch-rename">Batch renaming</button>
+      <button class="guide-nav-item" data-sec="animations">Animation groups</button>
+      <button class="guide-nav-item" data-sec="atlas-json">Reading atlas.json</button>
+      <button class="guide-nav-item" data-sec="godot">Godot integration</button>
+      <button class="guide-nav-item" data-sec="settings">Settings reference</button>
+      <button id="guide-close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14">
+          <path d="M3 3l10 10M13 3L3 13"/>
+        </svg>
+        Close guide
+      </button>
+    </nav>
+
+    <div class="guide-body">
+
+      <!-- OVERVIEW -->
+      <section class="guide-sec active" id="gs-overview">
+        <h1>What is AtlasForge?</h1>
+        <p class="guide-lead">AtlasForge takes a folder of individual sprite images and packs them into a single large image called a <strong>texture atlas</strong> (or sprite sheet), plus a <code>atlas.json</code> file that maps each sprite's name to its pixel coordinates.</p>
+
+        <h2>Why use a texture atlas?</h2>
+        <div class="guide-cards">
+          <div class="guide-card">
+            <div class="guide-card-title">⚡ Performance</div>
+            <p>GPUs draw from one texture much faster than switching between hundreds of individual files. One atlas = one draw call for all sprites on screen.</p>
+          </div>
+          <div class="guide-card">
+            <div class="guide-card-title">📦 File size</div>
+            <p>Packing eliminates redundant PNG headers and metadata. A folder of 80 sprites typically compresses 30–60% when packed into one atlas.</p>
+          </div>
+          <div class="guide-card">
+            <div class="guide-card-title">🎮 Engine ready</div>
+            <p>Godot, Unity, Phaser, and most other engines have native support for texture atlases. AtlasForge exports the standard JSON format all of them understand.</p>
+          </div>
+        </div>
+
+        <h2>The output files</h2>
+        <div class="guide-file-list">
+          <div class="guide-file"><code>atlas.png</code><span>The packed texture — one image containing all your sprites.</span></div>
+          <div class="guide-file"><code>atlas.json</code><span>Metadata: the pixel position (x, y, w, h) of every sprite by name.</span></div>
+          <div class="guide-file"><code>atlas.tres</code> <em>(Godot only)</em><span>One AtlasTexture resource per sprite, ready to assign in the Inspector.</span></div>
+        </div>
+
+        <div class="guide-tip">
+          <strong>New here?</strong> Start with <em>Your first atlas</em> in the left menu — it walks you through a complete export in under 2 minutes.
+        </div>
+      </section>
+
+      <!-- FIRST ATLAS -->
+      <section class="guide-sec" id="gs-first-atlas">
+        <h1>Your first atlas</h1>
+        <p class="guide-lead">From zero to a working atlas in four steps.</p>
+
+        <div class="guide-steps">
+          <div class="guide-step">
+            <div class="guide-step-num">1</div>
+            <div class="guide-step-body">
+              <h3>Drop your sprites</h3>
+              <p>Drag a folder (or individual PNG/JPG/WEBP files) onto the checkerboard area. AtlasForge scans subfolders automatically. You'll see the image count update in the sidebar.</p>
+              <p>You can also use <strong>File → Open Folder</strong> (<kbd>Ctrl+O</kbd>) if drag-and-drop doesn't work in your setup.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="guide-step-num">2</div>
+            <div class="guide-step-body">
+              <h3>Choose a canvas size</h3>
+              <p>The canvas is the maximum size of the output texture. Start with <strong>2048 × 2048</strong> — it fits hundreds of small sprites and is universally supported by GPUs.</p>
+              <p>If your sprites overflow, AtlasForge will offer to generate a secondary atlas (<code>atlas_1.png</code>) automatically.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="guide-step-num">3</div>
+            <div class="guide-step-body">
+              <h3>Click Export Atlas</h3>
+              <p>AtlasForge packs your sprites using the MaxRects algorithm — it finds the most efficient arrangement, optionally rotating sprites 90° to save space.</p>
+              <p>The output files are saved in the <strong>same folder as your sprites</strong> by default. Change this in the Output Folder section.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="guide-step-num">4</div>
+            <div class="guide-step-body">
+              <h3>Use the atlas in your game</h3>
+              <p>Load <code>atlas.png</code> as a texture in your engine, then read <code>atlas.json</code> to find where each sprite is. For Godot, the plugin does this automatically — see <em>Godot integration</em>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-tip">
+          <strong>Tip:</strong> Hover over any sprite on the canvas preview to see its name and pixel dimensions in real time.
+        </div>
+      </section>
+
+      <!-- NAMING -->
+      <section class="guide-sec" id="gs-naming">
+        <h1>Naming your sprites</h1>
+        <p class="guide-lead">The filename (without extension) becomes the sprite's key in <code>atlas.json</code>. <strong>Good names are the foundation of everything else.</strong></p>
+
+        <h2>The golden rule</h2>
+        <p>Use the pattern <code>animationName_NNN</code> — a descriptive name, an underscore, and a zero-padded number:</p>
+        <pre><code>hero_idle_001.png
+hero_idle_002.png
+hero_idle_003.png
+
+hero_run_001.png
+hero_run_002.png
+...
+hero_run_016.png
+
+hero_attack_01.png
+hero_attack_02.png</code></pre>
+
+        <p>This pattern lets AtlasForge (and engines) detect animation groups automatically. The number can be any length — 1 digit, 2 digits, 3 digits all work.</p>
+
+        <h2>Good vs. bad examples</h2>
+        <div class="guide-table">
+          <div class="guide-table-row guide-table-head">
+            <span>Filename</span><span>Result in atlas.json</span><span>Animation detected?</span>
+          </div>
+          <div class="guide-table-row good">
+            <span><code>hero_run_001.png</code></span><span><code>"hero_run_001"</code></span><span>✅ group: <code>hero_run</code></span>
+          </div>
+          <div class="guide-table-row good">
+            <span><code>coin_spin_01.png</code></span><span><code>"coin_spin_01"</code></span><span>✅ group: <code>coin_spin</code></span>
+          </div>
+          <div class="guide-table-row good">
+            <span><code>bullet.png</code></span><span><code>"bullet"</code></span><span>— static sprite, no group needed</span>
+          </div>
+          <div class="guide-table-row bad">
+            <span><code>IMG_4521.png</code></span><span><code>"IMG_4521"</code></span><span>❌ no order info</span>
+          </div>
+          <div class="guide-table-row bad">
+            <span><code>frame.png</code></span><span><code>"frame"</code></span><span>❌ no number = single sprite</span>
+          </div>
+          <div class="guide-table-row bad">
+            <span><code>run1.png</code></span><span><code>"run1"</code></span><span>⚠️ works, but <code>run_1</code> is clearer</span>
+          </div>
+        </div>
+
+        <h2>Static sprites (no animation)</h2>
+        <p>For sprites that aren't part of any animation, just use a clear descriptive name. No number needed:</p>
+        <pre><code>background_sky.png
+ui_health_bar.png
+ui_heart_full.png
+ui_heart_empty.png
+bullet.png
+explosion_particle.png</code></pre>
+
+        <div class="guide-warn">
+          <strong>Do not include spaces in filenames.</strong> Use underscores instead. Spaces cause issues in most engines and shell scripts.
+        </div>
+      </section>
+
+      <!-- BATCH RENAME -->
+      <section class="guide-sec" id="gs-batch-rename">
+        <h1>Batch renaming files</h1>
+        <p class="guide-lead">If you already have sprites with unhelpful names, rename them in bulk before packing. Here are the exact commands to use.</p>
+
+        <h2>Windows — PowerShell</h2>
+        <p>Open PowerShell in your sprites folder (<kbd>Shift+Right-click</kbd> inside the folder → <em>Open PowerShell window here</em>).</p>
+
+        <h3>Rename all PNGs in a folder to <code>frame_001.png</code>, <code>frame_002.png</code>…</h3>
+        <pre><code>$i = 1
+Get-ChildItem ".\*.png" | Sort-Object Name | ForEach-Object {
+    Rename-Item $_ ("frame_{0:D3}.png" -f $i++)
+}</code></pre>
+
+        <h3>Rename to a custom animation name (e.g. <code>hero_run</code>)</h3>
+        <pre><code>$i = 1
+Get-ChildItem ".\*.png" | Sort-Object Name | ForEach-Object {
+    Rename-Item $_ ("hero_run_{0:D3}.png" -f $i++)
+}</code></pre>
+
+        <h3>Rename files in multiple subfolders at once</h3>
+        <pre><code># Each subfolder becomes the animation name
+Get-ChildItem -Directory | ForEach-Object {
+    $anim = $_.Name
+    $i = 1
+    Get-ChildItem "$($_.FullName)\*.png" | Sort-Object Name | ForEach-Object {
+        Rename-Item $_ "$($_.DirectoryName)\${anim}_{0:D3}.png" -f $i++
+    }
+}</code></pre>
+
+        <h2>macOS / Linux — Bash</h2>
+        <pre><code>i=1
+for f in *.png; do
+    mv "$f" "$(printf 'hero_run_%03d.png' $i)"
+    ((i++))
+done</code></pre>
+
+        <h3>Using <code>rename</code> (install with <code>brew install rename</code> or <code>apt install rename</code>)</h3>
+        <pre><code># Add zero-padded sequence numbers to all PNGs
+rename 's/^/hero_run_/ ; s/(.+)/sprintf("%s%03d.png", $1, $.)/' *.png</code></pre>
+
+        <h2>Verify before running</h2>
+        <p>Always do a dry run first. In PowerShell, replace <code>Rename-Item</code> with <code>Write-Host</code> to preview the new names without changing anything:</p>
+        <pre><code>$i = 1
+Get-ChildItem ".\*.png" | Sort-Object Name | ForEach-Object {
+    Write-Host "$($_.Name)  →  hero_run_{0:D3}.png" -f $i++
+}</code></pre>
+
+        <div class="guide-tip">
+          <strong>Sort order matters.</strong> PowerShell's <code>Sort-Object Name</code> sorts alphabetically. If your files are <code>frame1.png</code>, <code>frame2.png</code>… <code>frame10.png</code>, alphabetical order puts <code>frame10</code> before <code>frame2</code>. Rename to zero-padded numbers first (<code>frame01</code>, <code>frame02</code>…) or sort by <code>LastWriteTime</code> if creation order is what matters.
+        </div>
+      </section>
+
+      <!-- ANIMATIONS -->
+      <section class="guide-sec" id="gs-animations">
+        <h1>Animation groups</h1>
+        <p class="guide-lead">AtlasForge automatically detects animation groups using the naming pattern <code>name_NNN</code>. This drives both the Godot plugin and any engine that reads the JSON.</p>
+
+        <h2>How detection works</h2>
+        <p>Any sprite whose filename ends with <code>_</code> followed by one or more digits is grouped with others sharing the same prefix:</p>
+        <pre><code>hero_run_001  →  group "hero_run",  frame 1
+hero_run_002  →  group "hero_run",  frame 2
+hero_run_003  →  group "hero_run",  frame 3
+hero_idle_01  →  group "hero_idle", frame 1
+hero_idle_02  →  group "hero_idle", frame 2
+coin_spin_1   →  group "coin_spin", frame 1
+bullet        →  (static, no group)</code></pre>
+
+        <h2>Recommended folder structure</h2>
+        <p>You don't have to separate files by folder — AtlasForge packs everything from one folder. But organizing by character or object makes batch renaming easier:</p>
+        <pre><code>sprites/
+├── hero/
+│   ├── hero_idle_001.png  →  hero_idle_002.png  →  hero_idle_008.png
+│   ├── hero_run_001.png   →  hero_run_002.png   →  hero_run_016.png
+│   └── hero_jump_001.png  →  hero_jump_002.png  →  hero_jump_006.png
+├── enemies/
+│   ├── slime_walk_001.png →  slime_walk_002.png →  slime_walk_004.png
+│   └── slime_die_001.png  →  slime_die_002.png  →  slime_die_008.png
+└── ui/
+    ├── ui_heart_full.png
+    └── ui_heart_empty.png</code></pre>
+
+        <p>Drop the entire <code>sprites/</code> folder into AtlasForge — it recursively collects all images.</p>
+
+        <h2>Frame rate</h2>
+        <p>AtlasForge does not store frame rate in the atlas. Frame rate is set in your engine or in the Godot plugin (default: 12 fps). AtlasForge only guarantees the <strong>order</strong> of frames by their numeric suffix.</p>
+
+        <div class="guide-warn">
+          If two animations have different frame counts, that is completely fine. The groups are independent — <code>hero_idle</code> can have 8 frames while <code>hero_run</code> has 16.
+        </div>
+      </section>
+
+      <!-- ATLAS JSON -->
+      <section class="guide-sec" id="gs-atlas-json">
+        <h1>Reading atlas.json</h1>
+        <p class="guide-lead">The JSON file is the map your engine uses to find each sprite inside the packed texture.</p>
+
+        <h2>File structure</h2>
+        <pre><code>{
+  "meta": {
+    "size": { "w": 2048, "h": 2048 },
+    "generatedAt": "2026-05-20T18:30:00.000Z"
+  },
+  "sprites": {
+    "hero_run_001": { "x": 10,  "y": 10,  "w": 64, "h": 64, "rotated": false },
+    "hero_run_002": { "x": 84,  "y": 10,  "w": 64, "h": 64, "rotated": false },
+    "hero_idle_001":{ "x": 158, "y": 10,  "w": 64, "h": 64, "rotated": false },
+    "bullet":       { "x": 10,  "y": 84,  "w": 16, "h": 8,  "rotated": true  }
+  }
+}</code></pre>
+
+        <div class="guide-table">
+          <div class="guide-table-row guide-table-head">
+            <span>Field</span><span>Type</span><span>Description</span>
+          </div>
+          <div class="guide-table-row">
+            <span><code>x</code>, <code>y</code></span><span>integer</span><span>Top-left pixel coordinate inside the atlas texture</span>
+          </div>
+          <div class="guide-table-row">
+            <span><code>w</code>, <code>h</code></span><span>integer</span><span>Width and height of the sprite in pixels</span>
+          </div>
+          <div class="guide-table-row">
+            <span><code>rotated</code></span><span>boolean</span><span>If <code>true</code>, the sprite was rotated 90° clockwise to fit. Your engine must rotate it back when drawing.</span>
+          </div>
+        </div>
+
+        <h2>Reading from GDScript (Godot 4)</h2>
+        <pre><code>var json = FileAccess.open("res://atlas/atlas.json", FileAccess.READ)
+var data = JSON.parse_string(json.get_as_text())
+
+for sprite_name in data["sprites"]:
+    var sp = data["sprites"][sprite_name]
+    var region = Rect2(sp["x"], sp["y"], sp["w"], sp["h"])</code></pre>
+
+        <h2>Reading from JavaScript / TypeScript</h2>
+        <pre><code>const atlas = await fetch("atlas.json").then(r => r.json());
+
+// Draw frame 3 of hero_run
+const frame = atlas.sprites["hero_run_003"];
+ctx.drawImage(atlasImage,
+    frame.x, frame.y, frame.w, frame.h,  // source rect
+    destX, destY, frame.w, frame.h        // dest rect
+);</code></pre>
+
+        <h2>Reading from C# (Unity / MonoGame)</h2>
+        <pre><code>var json = File.ReadAllText("atlas.json");
+var data = JsonConvert.DeserializeObject&lt;AtlasData&gt;(json);
+
+var frame = data.sprites["hero_run_001"];
+var sourceRect = new Rectangle(frame.x, frame.y, frame.w, frame.h);</code></pre>
+
+        <div class="guide-tip">
+          <strong>Position in the atlas is irrelevant to animation order.</strong> Sprites are placed wherever they fit best for packing efficiency. Always look up frames by name (<code>"hero_run_001"</code>, <code>"hero_run_002"</code>…) — never assume they are adjacent.
+        </div>
+      </section>
+
+      <!-- GODOT -->
+      <section class="guide-sec" id="gs-godot">
+        <h1>Godot integration</h1>
+        <p class="guide-lead">AtlasForge includes a Godot 4 editor plugin that imports your atlas directly — no manual setup needed.</p>
+
+        <h2>Installing the plugin</h2>
+        <div class="guide-steps">
+          <div class="guide-step">
+            <div class="guide-step-num">1</div>
+            <div class="guide-step-body">
+              <h3>Copy the plugin folder</h3>
+              <p>Copy the <code>godot-plugin/addons/atlasforge/</code> folder into your Godot project's <code>addons/</code> directory:</p>
+              <pre><code>your-godot-project/
+└── addons/
+    └── atlasforge/
+        ├── plugin.cfg
+        ├── plugin.gd
+        ├── dock.gd
+        └── importer.gd</code></pre>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="guide-step-num">2</div>
+            <div class="guide-step-body">
+              <h3>Enable the plugin</h3>
+              <p>In Godot: <strong>Project → Project Settings → Plugins</strong> → find <em>AtlasForge</em> → click <strong>Enable</strong>.</p>
+              <p>A new dock panel appears at the bottom-right of the editor.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="guide-step-num">3</div>
+            <div class="guide-step-body">
+              <h3>Set the executable path</h3>
+              <p>In the AtlasForge dock, click <strong>Browse…</strong> and select the <code>AtlasForge.exe</code> file (or the CLI binary). This is the file from the AtlasForge release.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="guide-step-num">4</div>
+            <div class="guide-step-body">
+              <h3>Pack &amp; Import</h3>
+              <p>Choose your sprites folder, set your options, and click <strong>Pack &amp; Import</strong>. The plugin runs AtlasForge, then automatically imports the result into Godot as:</p>
+              <ul>
+                <li>One <code>AtlasTexture</code> <code>.tres</code> per sprite</li>
+                <li>One <code>SpriteFrames</code> <code>.tres</code> with all detected animations</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <h2>Using the SpriteFrames resource</h2>
+        <p>After importing, assign the generated <code>_frames.tres</code> to an <code>AnimatedSprite2D</code> node:</p>
+        <pre><code># In the Inspector:
+# AnimatedSprite2D → Frames → [drag atlas_frames.tres here]
+
+# In GDScript:
+$AnimatedSprite2D.play("hero_run")</code></pre>
+
+        <h2>Importing an existing atlas.json</h2>
+        <p>If you already have an <code>atlas.json</code> (generated by the standalone app or CLI), use: <strong>Project → Tools → Import AtlasForge Atlas…</strong> — it opens a file picker, reads the JSON, and creates all the <code>.tres</code> resources automatically.</p>
+
+        <div class="guide-warn">
+          <strong>Rotation and Godot:</strong> Godot's <code>AtlasTexture</code> does not support rotated sprites. Enable <em>Godot export (.tres)</em> in AtlasForge before exporting — this disables the 90° rotation optimization automatically.
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="guide-sec" id="gs-settings">
+        <h1>Settings reference</h1>
+        <p class="guide-lead">A full explanation of every option in the sidebar.</p>
+
+        <div class="guide-setting">
+          <div class="guide-setting-name">Canvas Width / Canvas Height</div>
+          <p>The maximum pixel dimensions of the output texture. Must be a power of 2 for full GPU compatibility. Width and height can be different (e.g. 1024 × 2048 is valid).</p>
+          <div class="guide-table">
+            <div class="guide-table-row guide-table-head"><span>Size</span><span>Good for</span></div>
+            <div class="guide-table-row"><span><code>512 × 512</code></span><span>Very small games, UI icons (up to ~25 sprites)</span></div>
+            <div class="guide-table-row"><span><code>1024 × 1024</code></span><span>Small games, one character sheet (up to ~100 sprites)</span></div>
+            <div class="guide-table-row"><span><code>2048 × 2048</code></span><span>Most games — recommended default (hundreds of sprites)</span></div>
+            <div class="guide-table-row"><span><code>4096 × 4096</code></span><span>Large games — check GPU support on mobile targets first</span></div>
+          </div>
+        </div>
+
+        <div class="guide-setting">
+          <div class="guide-setting-name">Padding</div>
+          <p>Empty transparent pixels added around every sprite before packing. <strong>2px is the recommended default.</strong></p>
+          <p>Without padding, sprites that are adjacent in the atlas can "bleed" colour into each other at runtime — especially noticeable with bilinear filtering or when the camera zooms. Set to 0 only if you are certain your engine uses nearest-neighbour filtering and no mipmaps.</p>
+        </div>
+
+        <div class="guide-setting">
+          <div class="guide-setting-name">Trim transparency</div>
+          <p>Removes fully transparent rows and columns from the edges of each sprite before packing. Recommended: <strong>ON</strong>.</p>
+          <p>A sprite exported from an art tool is often surrounded by empty transparent pixels that waste atlas space. Trimming can reduce atlas size by 20–50% for typical game sprites. Disable only if your engine needs the original canvas size to position sprites correctly.</p>
+        </div>
+
+        <div class="guide-setting">
+          <div class="guide-setting-name">Godot export (.tres)</div>
+          <p>Generates one <code>AtlasTexture</code> <code>.tres</code> resource per sprite alongside the PNG. These files can be dragged directly into any Godot property that accepts a texture.</p>
+          <p>Enabling this also <strong>disables 90° rotation</strong> — Godot's <code>AtlasTexture</code> does not have a rotation field, so rotated sprites would appear incorrectly.</p>
+        </div>
+
+        <div class="guide-setting">
+          <div class="guide-setting-name">Output folder</div>
+          <p>Where <code>atlas.png</code>, <code>atlas.json</code>, and <code>.tres</code> files are saved. Defaults to the same folder as your sprites. For Godot projects, set this to a folder inside <code>res://</code> so the plugin can load the texture directly.</p>
+        </div>
+
+        <h2>CLI flags (command line)</h2>
+        <p>If you prefer the terminal or want to automate packing:</p>
+        <pre><code>atlasforge --input ./sprites --output ./dist --width 2048 --height 2048
+atlasforge --input ./sprites --godot --no-trim
+atlasforge --input ./sprites --watch          # repack on file change
+atlasforge --input ./sprites --multipack      # auto split overflow</code></pre>
+      </section>
+
+    </div><!-- /guide-body -->
+  </div><!-- /guide-panel -->
+
+  <script type="module" src="../../dist/renderer/app.js"></script>
+</body>
+</html>
