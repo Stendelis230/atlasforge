@@ -4,6 +4,8 @@
 
 Drag a folder of sprites → get a packed `atlas.png` + `atlas.json` in seconds.
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/stendelis)
+
 ---
 
 ## Download
